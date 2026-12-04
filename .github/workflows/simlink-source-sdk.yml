@@ -11,7 +11,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 # Each run commits on top of the last.
 concurrency:
@@ -31,11 +31,20 @@ jobs:
       PORT: ports/simlink-source-sdk
 
     steps:
+      # The App is on the bypass list of main's pull request rule, so it can push there.
+      - name: Mint App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.NAVIGRAPH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.NAVIGRAPH_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       # The latest main, since a queued run starts after the one before it pushed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          token: ${{ secrets.BOT_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Point the port at the release
         id: port
@@ -75,8 +84,8 @@ jobs:
       - name: Record the version
         if: steps.port.outputs.changed == 'true'
         run: |
-          git config user.name navigraph-bot
-          git config user.email info@navigraph.com
+          git config user.name "navigraph[bot]"
+          git config user.email "364571790+navigraph[bot]@users.noreply.github.com"
           git commit -am "feat: update simlink-source-sdk to $VERSION"
           "$RUNNER_TEMP/vcpkg/vcpkg" x-add-version --all \
             --x-builtin-ports-root=ports --x-builtin-registry-versions-dir=versions
